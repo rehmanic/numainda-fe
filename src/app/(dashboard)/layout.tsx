@@ -4,6 +4,7 @@ import { SidebarProvider, SidebarInset } from "@/components/ui/sidebar"
 import { AppSidebar } from "@/src/components/dashboard/app-sidebar"
 import { DashboardHeader } from "@/src/components/dashboard/dashboard-header"
 import { SoftphoneProvider } from "@/src/components/calling/softphone-provider"
+import { LiveInboundBanner } from "@/src/components/calling/live-inbound-banner"
 
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
   await auth.protect()
@@ -16,6 +17,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
             <AppSidebar />
             <SidebarInset>
               <DashboardHeader />
+              <LiveInboundBanner />
               {children}
             </SidebarInset>
           </SoftphoneProvider>
