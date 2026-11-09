@@ -19,6 +19,7 @@ import {
   Volume2,
   X,
   RotateCw,
+  RotateCcw,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -98,6 +99,16 @@ export default function CampaignDetailPage() {
     }
   }
 
+  const handleRerun = async () => {
+    setActionLoading(true)
+    try {
+      await apiFetch(`/campaigns/${campaignId}/rerun`, { method: "POST" })
+      await loadData()
+    } finally {
+      setActionLoading(false)
+    }
+  }
+
   const handleRetryLead = async (leadId: string) => {
     try {
       await apiFetch(`/campaigns/${campaignId}/leads/${leadId}/retry`, { method: "POST" })
@@ -161,6 +172,16 @@ export default function CampaignDetailPage() {
               className="gap-2 bg-coral hover:bg-coral/90 text-white shrink-0 h-9"
             >
               <Play className="size-4" /> Start Campaign
+            </Button>
+          )}
+
+          {campaign?.status === "completed" && (
+            <Button
+              onClick={handleRerun}
+              disabled={actionLoading}
+              className="gap-2 bg-coral hover:bg-coral/90 text-white shrink-0 h-9"
+            >
+              <RotateCcw className="size-4" /> Rerun Campaign
             </Button>
           )}
 

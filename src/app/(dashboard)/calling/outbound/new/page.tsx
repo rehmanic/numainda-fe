@@ -64,7 +64,7 @@ export default function NewCampaignPage() {
     "You are an AI assistant calling on behalf of our team. Your goal is to introduce yourself, verify if this is {{name}}, and ask if they are open to scheduling a quick demo."
   )
   const [voiceId, setVoiceId] = useState("aura-asteria-en")
-  const [llmModel, setLlmModel] = useState("gemini-2.5-flash")
+  const [llmModel, setLlmModel] = useState("gemini-3.5-flash")
 
   // Step 3: Leads
   const [leads, setLeads] = useState<LeadItem[]>([])
@@ -353,7 +353,7 @@ export default function NewCampaignPage() {
                     onChange={(e) => setLlmModel(e.target.value)}
                     className="w-full h-9 rounded-md bg-background border border-sidebar-border px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral"
                   >
-                    <option value="gemini-2.5-flash">Gemini 2.5 Flash (Ultra Low Latency)</option>
+                    <option value="gemini-3.5-flash">Gemini 3.5 Flash (Ultra Low Latency)</option>
                     <option value="gemini-2.5-pro">Gemini 2.5 Pro (Deep Reasoning)</option>
                   </select>
                 </div>

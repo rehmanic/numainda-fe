@@ -95,7 +95,7 @@ export default function InboundPage() {
   const [formGreeting, setFormGreeting] = useState("")
   const [formPrompt, setFormPrompt] = useState("")
   const [formVoice, setFormVoice] = useState("aura-asteria-en")
-  const [formModel, setFormModel] = useState("gemini-2.5-flash")
+  const [formModel, setFormModel] = useState("gemini-3.5-flash")
   const [formFallback, setFormFallback] = useState("+923255886433")
 
   const loadData = useCallback(async () => {
@@ -112,7 +112,7 @@ export default function InboundPage() {
         setFormGreeting(cfg.greeting || "")
         setFormPrompt(cfg.systemPrompt || "")
         setFormVoice(cfg.voiceId || "aura-asteria-en")
-        setFormModel(cfg.llmModel || "gemini-2.5-flash")
+        setFormModel(cfg.llmModel || "gemini-3.5-flash")
         setFormFallback(cfg.fallbackPhoneNumber || "")
       }
 
@@ -458,7 +458,7 @@ export default function InboundPage() {
                   onChange={(e) => setFormModel(e.target.value)}
                   className="w-full h-9 text-xs rounded-md border border-input bg-background px-3 py-1 shadow-xs focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
                 >
-                  <option value="gemini-2.5-flash">Gemini 2.5 Flash (Ultra-fast)</option>
+                  <option value="gemini-3.5-flash">Gemini 3.5 Flash (Ultra-fast)</option>
                   <option value="gemini-2.5-pro">Gemini 2.5 Pro (Complex)</option>
                 </select>
               </div>
