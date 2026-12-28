@@ -28,7 +28,7 @@ export default function SignInPage() {
             Manage your autonomous AI representatives.
           </h1>
           <p className="text-base leading-relaxed text-paper/70">
-            Monitor live telephony sessions, configure knowledge bases, set up guardrails, and build real-time voice workflows all in one unified control center.
+            Monitor live telephony sessions, configure knowledge bases, and manage inbound and outbound calling in one unified control center.
           </p>
         </div>
 
