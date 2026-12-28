@@ -7,8 +7,6 @@ import {
   LayoutDashboard,
   BookOpen,
   Wrench,
-  Shield,
-  Workflow,
   PhoneCall,
   PhoneIncoming,
   PhoneOutgoing,
@@ -54,8 +52,6 @@ const overviewItems: NavItem[] = [
 const configureItems: NavItem[] = [
   { title: "Knowledge Base", url: "/knowledge-base", icon: BookOpen },
   { title: "Tools", url: "/tools", icon: Wrench },
-  { title: "Guardrails", url: "/guardrails", icon: Shield },
-  { title: "Workflows", url: "/workflows", icon: Workflow },
 ]
 
 const callingItems: NavItem[] = [

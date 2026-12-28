@@ -7,8 +7,6 @@ const routeTitles: Record<string, string> = {
   "/dashboard": "Dashboard",
   "/knowledge-base": "Knowledge Base",
   "/tools": "Tools",
-  "/guardrails": "Guardrails",
-  "/workflows": "Workflows",
   "/calling/inbound": "Inbound",
   "/calling/outbound": "Outbound",
 }
