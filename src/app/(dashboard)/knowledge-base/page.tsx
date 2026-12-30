@@ -21,6 +21,7 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import { useApiClient } from "@/lib/api"
+import { notifyError, readApiError as readError, toast } from "@/lib/notify"
 
 type KnowledgeStatus = {
   vectorStore: string
@@ -56,20 +57,8 @@ export default function KnowledgeBasePage() {
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [searching, setSearching] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-
-  const readError = async (res: Response) => {
-    const text = await res.text()
-    try {
-      const parsed = JSON.parse(text)
-      return parsed.message || text
-    } catch {
-      return text || `Request failed (${res.status})`
-    }
-  }
 
   const load = useCallback(async () => {
-    setError(null)
     try {
       const [statusRes, docsRes] = await Promise.all([
         apiFetch("/knowledge/status"),
@@ -86,7 +75,7 @@ export default function KnowledgeBasePage() {
       setStatus(await statusRes.json())
       setDocuments(await docsRes.json())
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load knowledge base")
+      notifyError("Failed to load knowledge base", err)
     } finally {
       setLoading(false)
     }
@@ -99,7 +88,6 @@ export default function KnowledgeBasePage() {
   const handleCreate = async () => {
     if (!title.trim() || !content.trim()) return
     setSaving(true)
-    setError(null)
     try {
       const res = await apiFetch("/knowledge/documents", {
         method: "POST",
@@ -110,9 +98,10 @@ export default function KnowledgeBasePage() {
       }
       setTitle("")
       setContent("")
+      toast.success("Document saved")
       await load()
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to save document")
+      notifyError("Failed to save document", err)
     } finally {
       setSaving(false)
     }
@@ -121,7 +110,6 @@ export default function KnowledgeBasePage() {
   const handleSearch = async () => {
     if (!query.trim()) return
     setSearching(true)
-    setError(null)
     try {
       const res = await apiFetch("/knowledge/search", {
         method: "POST",
@@ -130,16 +118,17 @@ export default function KnowledgeBasePage() {
       if (!res.ok) {
         throw new Error(await readError(res))
       }
-      setHits(await res.json())
+      const results: SearchHit[] = await res.json()
+      setHits(results)
+      if (results.length === 0) toast.info("No matching documents found")
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Search failed")
+      notifyError("Search failed", err)
     } finally {
       setSearching(false)
     }
   }
 
   const handleDelete = async (id: string) => {
-    setError(null)
     try {
       const res = await apiFetch(`/knowledge/documents/${id}`, {
         method: "DELETE",
@@ -148,9 +137,10 @@ export default function KnowledgeBasePage() {
         throw new Error(await readError(res))
       }
       setHits((current) => current.filter((hit) => hit.id !== id))
+      toast.success("Document deleted")
       await load()
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to delete document")
+      notifyError("Failed to delete document", err)
     }
   }
 
@@ -165,12 +155,6 @@ export default function KnowledgeBasePage() {
         </div>
         <BookOpen className="size-8 text-muted-foreground" />
       </div>
-
-      {error && (
-        <div className="rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">
-          {error}
-        </div>
-      )}
 
       <div className="grid gap-4 md:grid-cols-4">
         <Card size="sm">

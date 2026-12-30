@@ -1,6 +1,7 @@
 "use client"
 
-import { useState, useEffect, useCallback } from "react"
+import { useState, useEffect, useCallback, useRef } from "react"
+import { ensureOk, notifyError, toast } from "@/lib/notify"
 import { useParams, useRouter } from "next/navigation"
 import Link from "next/link"
 import {
@@ -41,6 +42,8 @@ export default function CampaignDetailPage() {
   const [selectedCall, setSelectedCall] = useState<any | null>(null)
   const [actionLoading, setActionLoading] = useState(false)
 
+  const loadFailed = useRef(false)
+
   const loadData = useCallback(async () => {
     if (!campaignId) return
     try {
@@ -55,8 +58,14 @@ export default function CampaignDetailPage() {
       if (statsRes.ok) setStats(await statsRes.json())
       if (leadsRes.ok) setLeads(await leadsRes.json())
       if (callsRes.ok) setCalls(await callsRes.json())
+      await Promise.all([campRes, statsRes, leadsRes, callsRes].map(ensureOk))
+      loadFailed.current = false
     } catch (err) {
       console.error("Error loading campaign data:", err)
+      if (!loadFailed.current) {
+        loadFailed.current = true
+        notifyError("Failed to load campaign data", err)
+      }
     } finally {
       setLoading(false)
     }
@@ -69,55 +78,39 @@ export default function CampaignDetailPage() {
     return () => clearInterval(interval)
   }, [loadData])
 
-  const handleLaunch = async () => {
+  const runAction = async (action: string, success: string, failure: string) => {
     setActionLoading(true)
     try {
-      await apiFetch(`/campaigns/${campaignId}/launch`, { method: "POST" })
-      await loadData()
+      await ensureOk(await apiFetch(`/campaigns/${campaignId}/${action}`, { method: "POST" }))
+      toast.success(success)
+    } catch (err) {
+      notifyError(failure, err)
     } finally {
+      await loadData()
       setActionLoading(false)
     }
   }
 
-  const handlePause = async () => {
-    setActionLoading(true)
-    try {
-      await apiFetch(`/campaigns/${campaignId}/pause`, { method: "POST" })
-      await loadData()
-    } finally {
-      setActionLoading(false)
-    }
-  }
-
-  const handleStop = async () => {
-    setActionLoading(true)
-    try {
-      await apiFetch(`/campaigns/${campaignId}/stop`, { method: "POST" })
-      await loadData()
-    } finally {
-      setActionLoading(false)
-    }
-  }
-
-  const handleRerun = async () => {
-    setActionLoading(true)
-    try {
-      await apiFetch(`/campaigns/${campaignId}/rerun`, { method: "POST" })
-      await loadData()
-    } finally {
-      setActionLoading(false)
-    }
-  }
+  const handleLaunch = () => runAction("launch", "Campaign started", "Failed to start campaign")
+  const handlePause = () => runAction("pause", "Campaign paused", "Failed to pause campaign")
+  const handleStop = () => runAction("stop", "Campaign ended", "Failed to end campaign")
+  const handleRerun = () => runAction("rerun", "Campaign restarted", "Failed to rerun campaign")
 
   const handleRetryLead = async (leadId: string) => {
     try {
-      await apiFetch(`/campaigns/${campaignId}/leads/${leadId}/retry`, { method: "POST" })
+      await ensureOk(
+        await apiFetch(`/campaigns/${campaignId}/leads/${leadId}/retry`, { method: "POST" })
+      )
       if (campaign?.status === "active") {
-        await apiFetch(`/dialer/campaigns/${campaignId}/process`, { method: "POST" })
+        await ensureOk(
+          await apiFetch(`/dialer/campaigns/${campaignId}/process`, { method: "POST" })
+        )
       }
+      toast.success("Lead queued for retry")
       await loadData()
     } catch (err) {
       console.error("Failed to retry lead:", err)
+      notifyError("Failed to retry lead", err)
     }
   }
 

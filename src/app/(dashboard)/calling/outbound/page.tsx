@@ -15,6 +15,7 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog"
 import { useApiClient } from "@/lib/api"
+import { ensureOk, notifyError, toast } from "@/lib/notify"
 
 export default function OutboundPage() {
   const { apiFetch } = useApiClient()
@@ -29,20 +30,23 @@ export default function OutboundPage() {
     "You are an AI assistant calling to check if this is the right contact and introduce our service."
   )
   const [quickDialing, setQuickDialing] = useState(false)
-  const [quickStatus, setQuickStatus] = useState<string | null>(null)
 
   const loadCampaigns = async () => {
     try {
-      const res = await apiFetch("/campaigns")
-      if (res.ok) {
-        const data = await res.json()
-        setCampaigns(data)
-      }
+      const res = await ensureOk(await apiFetch("/campaigns"))
+      setCampaigns(await res.json())
+      return true
     } catch (err) {
       console.error("Error loading campaigns:", err)
+      notifyError("Failed to load campaigns", err)
+      return false
     } finally {
       setLoading(false)
     }
+  }
+
+  const handleRefresh = async () => {
+    if (await loadCampaigns()) toast.success("Campaigns refreshed", { id: "campaigns-refresh" })
   }
 
   useEffect(() => {
@@ -52,7 +56,6 @@ export default function OutboundPage() {
   const handleQuickDial = async () => {
     if (!quickPhone.trim()) return
     setQuickDialing(true)
-    setQuickStatus(null)
 
     try {
       const res = await apiFetch("/dialer/call", {
@@ -63,19 +66,12 @@ export default function OutboundPage() {
         }),
       })
 
-      if (res.ok) {
-        setQuickStatus("Call initiated! The agent is dialing...")
-        setTimeout(() => {
-          setQuickDialOpen(false)
-          setQuickPhone("")
-          setQuickStatus(null)
-        }, 2000)
-      } else {
-        const errText = await res.text()
-        setQuickStatus(`Failed: ${errText}`)
-      }
-    } catch (err: any) {
-      setQuickStatus(`Error: ${err.message}`)
+      await ensureOk(res)
+      toast.success("Call initiated", { description: `The agent is dialing ${quickPhone.trim()}…` })
+      setQuickDialOpen(false)
+      setQuickPhone("")
+    } catch (err) {
+      notifyError("Failed to place call", err)
     } finally {
       setQuickDialing(false)
     }
@@ -139,18 +135,6 @@ export default function OutboundPage() {
                     className="w-full rounded-md bg-background border border-sidebar-border p-2.5 text-xs font-mono focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-coral"
                   />
                 </div>
-
-                {quickStatus && (
-                  <p
-                    className={`text-xs p-2.5 rounded ${
-                      quickStatus.startsWith("Call initiated")
-                        ? "bg-green-500/10 text-green-400"
-                        : "bg-red-500/10 text-red-400"
-                    }`}
-                  >
-                    {quickStatus}
-                  </p>
-                )}
 
                 <Button
                   onClick={handleQuickDial}
@@ -227,7 +211,7 @@ export default function OutboundPage() {
             <Button
               variant="outline"
               size="sm"
-              onClick={loadCampaigns}
+              onClick={handleRefresh}
               className="gap-1.5 h-8 border-sidebar-border text-xs"
             >
               <RefreshCw className="size-3.5" /> Refresh

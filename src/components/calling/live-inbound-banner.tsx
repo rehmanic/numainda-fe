@@ -4,6 +4,7 @@ import { useState, useEffect, useCallback } from "react"
 import { PhoneForwarded, Check } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { useApiClient } from "@/lib/api"
+import { ensureOk, notifyError, toast } from "@/lib/notify"
 import { useSoftphone } from "@/src/components/calling/softphone-provider"
 
 interface ActiveCallData {
@@ -48,10 +49,13 @@ export function LiveInboundBanner() {
     if (!activeCall?.callId) return
     setTakingOver(true)
     try {
-      await apiFetch(`/inbound/calls/${activeCall.callId}/takeover`, {
-        method: "POST",
-      })
+      await ensureOk(
+        await apiFetch(`/inbound/calls/${activeCall.callId}/takeover`, {
+          method: "POST",
+        })
+      )
       setTransferred(true)
+      toast.success("Call transferred to your softphone")
       // Answer WebRTC softphone if ringing
       setTimeout(() => {
         if (status === "ready") {
@@ -60,6 +64,7 @@ export function LiveInboundBanner() {
       }, 2000)
     } catch (err) {
       console.error("Takeover failed:", err)
+      notifyError("Failed to take over call", err)
     } finally {
       setTakingOver(false)
     }

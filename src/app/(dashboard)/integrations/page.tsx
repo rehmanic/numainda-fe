@@ -11,6 +11,7 @@ import {
   CardTitle,
 } from "@/components/ui/card"
 import { useApiClient } from "@/lib/api"
+import { notifyError, readApiError as readError, toast } from "@/lib/notify"
 
 type IntegrationStatus = {
   googleCalendar: {
@@ -34,22 +35,10 @@ export default function IntegrationsPage() {
   const [connecting, setConnecting] = useState(false)
   const [testing, setTesting] = useState(false)
   const [disconnecting, setDisconnecting] = useState(false)
-  const [error, setError] = useState<string | null>(null)
 
   const connected = Boolean(status?.googleCalendar.connected)
 
-  const readError = async (res: Response) => {
-    const text = await res.text()
-    try {
-      const parsed = JSON.parse(text)
-      return parsed.message || text
-    } catch {
-      return text || `Request failed (${res.status})`
-    }
-  }
-
-  const load = useCallback(async (initialError: string | null = null) => {
-    setError(initialError)
+  const load = useCallback(async () => {
     try {
       const statusRes = await apiFetch("/integrations")
       if (!statusRes.ok) {
@@ -70,7 +59,7 @@ export default function IntegrationsPage() {
         setTestResult(null)
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load integrations")
+      notifyError("Failed to load integrations", err)
     } finally {
       setLoading(false)
     }
@@ -79,28 +68,42 @@ export default function IntegrationsPage() {
   useEffect(() => {
     const params = new URLSearchParams(window.location.search)
     const oauthError = params.get("error")
-    load(oauthError ? `Google Calendar connect failed: ${oauthError}` : null)
+    const oauthConnected = params.get("connected")
+    if (oauthError) {
+      toast.error("Google Calendar connection failed", {
+        id: "oauth",
+        description:
+          oauthError === "access_denied"
+            ? "Access was denied on the Google consent screen."
+            : "Please try connecting again.",
+      })
+    } else if (oauthConnected === "google_calendar") {
+      toast.success("Google Calendar connected", { id: "oauth" })
+    }
+    if (oauthError || oauthConnected) {
+      window.history.replaceState(null, "", window.location.pathname)
+    }
+    load()
   }, [load])
 
   const handleConnect = async () => {
     setConnecting(true)
-    setError(null)
     try {
       const res = await apiFetch("/integrations/google-calendar/connect")
       if (!res.ok) {
         throw new Error(await readError(res))
       }
       const payload = (await res.json()) as { url: string }
+      toast.info("Redirecting to Google…", { id: "oauth" })
       window.location.href = payload.url
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to start Google connect")
+      notifyError("Failed to start Google connect", err)
       setConnecting(false)
     }
   }
 
   const handleTest = async () => {
     setTesting(true)
-    setError(null)
     try {
       const res = await apiFetch("/integrations/google-calendar/test", {
         method: "POST",
@@ -109,8 +112,9 @@ export default function IntegrationsPage() {
         throw new Error(await readError(res))
       }
       setTestResult(JSON.stringify(await res.json(), null, 2))
+      toast.success("Calendar test succeeded")
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Calendar MCP test failed")
+      notifyError("Calendar MCP test failed", err)
     } finally {
       setTesting(false)
     }
@@ -118,7 +122,6 @@ export default function IntegrationsPage() {
 
   const handleDisconnect = async () => {
     setDisconnecting(true)
-    setError(null)
     try {
       const res = await apiFetch("/integrations/google-calendar", {
         method: "DELETE",
@@ -127,9 +130,10 @@ export default function IntegrationsPage() {
         throw new Error(await readError(res))
       }
       setTestResult(null)
+      toast.success("Google Calendar disconnected")
       await load()
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to disconnect")
+      notifyError("Failed to disconnect", err)
     } finally {
       setDisconnecting(false)
     }
@@ -146,12 +150,6 @@ export default function IntegrationsPage() {
         </div>
         <Plug className="size-8 text-muted-foreground" />
       </div>
-
-      {error && (
-        <div className="rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">
-          {error}
-        </div>
-      )}
 
       <Card>
         <CardHeader>

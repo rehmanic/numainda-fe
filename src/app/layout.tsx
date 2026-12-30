@@ -5,6 +5,8 @@ import { Inter } from "next/font/google";
 import { Analytics } from "@vercel/analytics/next";
 import "./globals.css";
 import numaindaIcon from '@/src/assets/numainda_new_icon.svg';
+import { Toaster } from "@/components/ui/sonner";
+import { AuthNotifier } from "@/components/auth-notifier";
 
 const inter = Inter({
   variable: "--font-inter",
@@ -33,6 +35,8 @@ export default function RootLayout({ children, }: Readonly<{ children: React.Rea
           signUpFallbackRedirectUrl="/dashboard"
         >
           {children}
+          <AuthNotifier />
+          <Toaster position="top-right" richColors closeButton />
         </ClerkProvider>
         <Analytics />
       </body>

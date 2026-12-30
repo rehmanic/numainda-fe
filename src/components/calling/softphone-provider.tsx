@@ -2,6 +2,7 @@
 
 import React, { createContext, useContext, useEffect, useRef, useState, useCallback } from 'react';
 import { useAuth } from '@clerk/nextjs';
+import { notifyError, toast } from '@/lib/notify';
 
 export type SoftphoneStatus = 'idle' | 'connecting' | 'ready' | 'error';
 export type CallState = 'idle' | 'ringing' | 'active' | 'held' | 'hangup';
@@ -104,11 +105,19 @@ export function SoftphoneProvider({ children }: { children: React.ReactNode }) {
       // Bind audio element via property setter on the client
       client.remoteElement = 'remoteMediaAudio';
 
+      let hadIssue = false;
+      let liveCallId: string | null = null;
+      let endedCallId: string | null = null;
+
       client.on('telnyx.ready', () => {
         if (clientRef.current && clientRef.current !== client) return;
         console.log('Telnyx WebRTC connected and ready!');
         setStatus('ready');
         setErrorMessage(undefined);
+        if (hadIssue) {
+          hadIssue = false;
+          toast.success('Softphone reconnected', { id: 'softphone', description: undefined });
+        }
       });
 
       client.on('telnyx.socket.open', () => {
@@ -140,11 +149,15 @@ export function SoftphoneProvider({ children }: { children: React.ReactNode }) {
         if (code === 45002) {
           setStatus('connecting');
           setErrorMessage('Reconnecting to telephony network...');
+          hadIssue = true;
+          toast.warning('Reconnecting to telephony network...', { id: 'softphone', description: undefined });
           return;
         }
 
         setStatus('error');
         setErrorMessage(fullMessage || 'Telephony connection failed');
+        hadIssue = true;
+        toast.error('Telephony connection failed', { id: 'softphone', description: String(fullMessage) });
       });
 
       client.on('telnyx.notification', (notification: any) => {
@@ -164,6 +177,10 @@ export function SoftphoneProvider({ children }: { children: React.ReactNode }) {
               setRemoteParty(call.remotePartyNumber || call.destinationNumber || '');
               break;
             case 'active':
+              if (liveCallId !== call.id) {
+                liveCallId = call.id;
+                toast.success('Call connected', { id: 'call', description: undefined });
+              }
               setCallState('active');
               setRemoteParty(call.remotePartyNumber || call.destinationNumber || '');
               break;
@@ -174,6 +191,16 @@ export function SoftphoneProvider({ children }: { children: React.ReactNode }) {
             case 'hangup':
             case 'destroy':
               console.warn(`Call ended (${call.state}) cause: ${call.cause || call.hangupCause || 'NORMAL'}`);
+              if (endedCallId !== call.id) {
+                endedCallId = call.id;
+                liveCallId = null;
+                const cause = String(call.cause || call.hangupCause || 'NORMAL_CLEARING');
+                if (['NORMAL_CLEARING', 'ORIGINATOR_CANCEL', 'NORMAL'].includes(cause)) {
+                  toast.info('Call ended', { id: 'call', description: undefined });
+                } else {
+                  toast.warning('Call ended', { id: 'call', description: cause.replace(/_/g, ' ').toLowerCase() });
+                }
+              }
               setCallState('idle');
               setRemoteParty('');
               setIsMuted(false);
@@ -192,6 +219,7 @@ export function SoftphoneProvider({ children }: { children: React.ReactNode }) {
       console.error('Failed to initialize softphone:', err);
       setStatus('error');
       setErrorMessage(err?.message || 'Failed to initialize softphone');
+      notifyError('Failed to connect softphone', err, 'softphone');
     }
   }, [getToken, isSignedIn]);
 
@@ -211,6 +239,7 @@ export function SoftphoneProvider({ children }: { children: React.ReactNode }) {
       const client = clientRef.current;
       if (!client || status !== 'ready') {
         console.warn('Softphone is not connected yet.');
+        toast.warning('Softphone is not connected yet');
         return;
       }
 
@@ -236,6 +265,7 @@ export function SoftphoneProvider({ children }: { children: React.ReactNode }) {
         console.error('Error placing outbound call:', err);
         setCallState('idle');
         setErrorMessage(err?.message || 'Failed to dial number');
+        notifyError('Failed to dial number', err);
       }
     },
     [callerId, status],
@@ -249,6 +279,7 @@ export function SoftphoneProvider({ children }: { children: React.ReactNode }) {
       }
     } catch (err) {
       console.error('Error hanging up call:', err);
+      notifyError('Failed to hang up call', err);
     } finally {
       setCallState('idle');
       setRemoteParty('');
@@ -267,6 +298,7 @@ export function SoftphoneProvider({ children }: { children: React.ReactNode }) {
       }
     } catch (err) {
       console.error('Error answering call:', err);
+      notifyError('Failed to answer call', err);
     }
   }, []);
 
@@ -283,6 +315,7 @@ export function SoftphoneProvider({ children }: { children: React.ReactNode }) {
       }
     } catch (err) {
       console.error('Error toggling mute:', err);
+      notifyError('Failed to toggle mute', err);
     }
   }, [isMuted]);
 
@@ -299,6 +332,7 @@ export function SoftphoneProvider({ children }: { children: React.ReactNode }) {
       }
     } catch (err) {
       console.error('Error toggling hold:', err);
+      notifyError('Failed to toggle hold', err);
     }
   }, [isHeld]);
 
@@ -309,6 +343,7 @@ export function SoftphoneProvider({ children }: { children: React.ReactNode }) {
       call.dtmf(key);
     } catch (err) {
       console.error('Error sending DTMF tone to call:', err);
+      notifyError('Failed to send keypad tone', err);
     }
   }, []);
 

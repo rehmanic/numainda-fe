@@ -1,6 +1,7 @@
 "use client"
 
-import { useState, useEffect, useCallback } from "react"
+import { useState, useEffect, useCallback, useRef } from "react"
+import { ensureOk, notifyError, toast } from "@/lib/notify"
 import {
   PhoneIncoming,
   PhoneMissed,
@@ -98,6 +99,8 @@ export default function InboundPage() {
   const [formModel, setFormModel] = useState("gemini-3.5-flash")
   const [formFallback, setFormFallback] = useState("+923255886433")
 
+  const loadFailed = useRef(false)
+
   const loadData = useCallback(async () => {
     try {
       const [cfgRes, stRes, clRes] = await Promise.all([
@@ -123,8 +126,14 @@ export default function InboundPage() {
       if (clRes.ok) {
         setCalls(await clRes.json())
       }
+      await Promise.all([cfgRes, stRes, clRes].map(ensureOk))
+      loadFailed.current = false
     } catch (err) {
       console.error("Failed to load inbound data:", err)
+      if (!loadFailed.current) {
+        loadFailed.current = true
+        notifyError("Failed to load inbound data", err)
+      }
     } finally {
       setLoading(false)
     }
@@ -141,12 +150,18 @@ export default function InboundPage() {
     const nextState = !config.isAgentAvailable
     setConfig({ ...config, isAgentAvailable: nextState })
     try {
-      await apiFetch("/inbound/config", {
-        method: "PATCH",
-        body: JSON.stringify({ isAgentAvailable: nextState }),
+      await ensureOk(
+        await apiFetch("/inbound/config", {
+          method: "PATCH",
+          body: JSON.stringify({ isAgentAvailable: nextState }),
+        })
+      )
+      toast.success(nextState ? "You're now available" : "You're now away", {
+        description: nextState ? undefined : "Calls will be forwarded to your mobile.",
       })
     } catch (err) {
       console.error("Failed to update availability:", err)
+      notifyError("Failed to update availability", err)
       loadData()
     }
   }
@@ -165,13 +180,14 @@ export default function InboundPage() {
           fallbackPhoneNumber: formFallback,
         }),
       })
-      if (res.ok) {
-        const updated: InboundConfig = await res.json()
-        setConfig(updated)
-        setSettingsOpen(false)
-      }
+      await ensureOk(res)
+      const updated: InboundConfig = await res.json()
+      setConfig(updated)
+      setSettingsOpen(false)
+      toast.success("Inbound settings saved")
     } catch (err) {
       console.error("Failed to save settings:", err)
+      notifyError("Failed to save settings", err)
     } finally {
       setSavingSettings(false)
     }

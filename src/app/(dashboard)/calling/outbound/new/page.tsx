@@ -20,6 +20,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
 import { useApiClient } from "@/lib/api"
+import { ensureOk, notifyError, toast } from "@/lib/notify"
 
 interface LeadItem {
   phoneNumber: string
@@ -53,7 +54,6 @@ export default function NewCampaignPage() {
 
   const [step, setStep] = useState(1)
   const [submitting, setSubmitting] = useState(false)
-  const [error, setError] = useState<string | null>(null)
 
   // Step 1: Basics
   const [name, setName] = useState("")
@@ -87,11 +87,13 @@ export default function NewCampaignPage() {
 
     const reader = new FileReader()
     reader.onload = (event) => {
-      const text = event.target?.result as string
-      if (!text) return
+      const text = (event.target?.result as string) || ""
 
       const lines = text.split(/\r\n|\n/).filter((l) => l.trim() !== "")
-      if (lines.length < 2) return
+      if (lines.length < 2) {
+        toast.error("CSV has no lead rows")
+        return
+      }
 
       const headers = lines[0].split(",").map((h) => h.trim().toLowerCase())
       const phoneIdx = headers.findIndex((h) => h.includes("phone"))
@@ -99,7 +101,7 @@ export default function NewCampaignPage() {
       const emailIdx = headers.findIndex((h) => h.includes("email"))
 
       if (phoneIdx === -1) {
-        setError("CSV must include a 'phone' column header.")
+        toast.error("CSV must include a 'phone' column header.")
         return
       }
 
@@ -126,14 +128,24 @@ export default function NewCampaignPage() {
         parsedLeads.push(lead)
       }
 
+      if (parsedLeads.length === 0) {
+        toast.error("No phone numbers found in the CSV")
+        return
+      }
+
       setLeads((prev) => [...prev, ...parsedLeads])
-      setError(null)
+      toast.success(`Imported ${parsedLeads.length} lead${parsedLeads.length === 1 ? "" : "s"}`)
     }
+    reader.onerror = () => toast.error("Failed to read CSV file")
     reader.readAsText(file)
   }
 
   const handleAddManualLead = () => {
-    if (!manualPhone.trim()) return
+    if (!manualPhone.trim()) {
+      toast.error("Please enter a phone number", { id: "manual-phone" })
+      return
+    }
+    toast.success("Lead added", { id: "manual-phone" })
     setLeads((prev) => [
       ...prev,
       { phoneNumber: manualPhone.trim(), name: manualName.trim() || undefined },
@@ -144,6 +156,7 @@ export default function NewCampaignPage() {
 
   const handleRemoveLead = (idx: number) => {
     setLeads((prev) => prev.filter((_, i) => i !== idx))
+    toast.info("Lead removed", { id: "lead-removed" })
   }
 
   const handleInsertVariable = (varName: string) => {
@@ -152,7 +165,6 @@ export default function NewCampaignPage() {
 
   const handleSubmit = async (launchImmediately: boolean) => {
     setSubmitting(true)
-    setError(null)
 
     try {
       // 1. Create Campaign
@@ -177,31 +189,41 @@ export default function NewCampaignPage() {
         }),
       })
 
-      if (!createRes.ok) {
-        const errText = await createRes.text()
-        throw new Error(`Failed to create campaign: ${errText}`)
-      }
+      await ensureOk(createRes)
 
       const campaign = await createRes.json()
 
-      // 2. Upload Leads if any
-      if (leads.length > 0) {
-        await apiFetch(`/campaigns/${campaign.id}/leads/import`, {
-          method: "POST",
-          body: JSON.stringify({ leads }),
-        })
-      }
+      // The campaign exists now, so later failures are reported without staying on this form.
+      let stepFailure = "Campaign created, but leads failed to import"
+      try {
+        // 2. Upload Leads if any
+        if (leads.length > 0) {
+          await ensureOk(
+            await apiFetch(`/campaigns/${campaign.id}/leads/import`, {
+              method: "POST",
+              body: JSON.stringify({ leads }),
+            })
+          )
+        }
 
-      // 3. Launch if requested
-      if (launchImmediately) {
-        await apiFetch(`/campaigns/${campaign.id}/launch`, {
-          method: "POST",
-        })
+        // 3. Launch if requested
+        if (launchImmediately) {
+          stepFailure = "Campaign created, but failed to launch"
+          await ensureOk(
+            await apiFetch(`/campaigns/${campaign.id}/launch`, {
+              method: "POST",
+            })
+          )
+        }
+
+        toast.success(launchImmediately ? "Campaign launched" : "Campaign saved as draft")
+      } catch (err) {
+        notifyError(stepFailure, err)
       }
 
       router.push(`/calling/outbound/${campaign.id}`)
-    } catch (err: any) {
-      setError(err.message || "Failed to create campaign")
+    } catch (err) {
+      notifyError("Failed to create campaign", err)
       setSubmitting(false)
     }
   }
@@ -253,12 +275,6 @@ export default function NewCampaignPage() {
             )
           })}
         </div>
-
-        {error && (
-          <div className="mb-6 p-4 rounded-lg bg-red-500/10 border border-red-500/20 text-red-500 text-sm">
-            {error}
-          </div>
-        )}
 
         {/* Step 1: Basics */}
         {step === 1 && (
@@ -618,10 +634,9 @@ export default function NewCampaignPage() {
             <Button
               onClick={() => {
                 if (step === 1 && !name.trim()) {
-                  setError("Please enter a campaign name")
+                  toast.error("Please enter a campaign name", { id: "campaign-name" })
                   return
                 }
-                setError(null)
                 setStep((s) => Math.min(5, s + 1))
               }}
               className="gap-2 bg-coral hover:bg-coral/90 text-white"
