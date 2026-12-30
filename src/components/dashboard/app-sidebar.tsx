@@ -6,7 +6,7 @@ import { usePathname } from "next/navigation"
 import {
   LayoutDashboard,
   BookOpen,
-  Wrench,
+  Plug,
   PhoneCall,
   PhoneIncoming,
   PhoneOutgoing,
@@ -51,7 +51,7 @@ const overviewItems: NavItem[] = [
 
 const configureItems: NavItem[] = [
   { title: "Knowledge Base", url: "/knowledge-base", icon: BookOpen },
-  { title: "Tools", url: "/tools", icon: Wrench },
+  { title: "Integrations", url: "/integrations", icon: Plug },
 ]
 
 const callingItems: NavItem[] = [
