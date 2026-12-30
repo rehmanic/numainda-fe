@@ -6,7 +6,7 @@ import { UserButton } from "@clerk/nextjs"
 const routeTitles: Record<string, string> = {
   "/dashboard": "Dashboard",
   "/knowledge-base": "Knowledge Base",
-  "/tools": "Tools",
+  "/integrations": "Integrations",
   "/calling/inbound": "Inbound",
   "/calling/outbound": "Outbound",
 }

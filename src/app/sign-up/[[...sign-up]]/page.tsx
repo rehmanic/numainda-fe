@@ -28,7 +28,7 @@ export default function SignUpPage() {
             Empower your team with intelligent, 24/7 AI voice agents.
           </h1>
           <p className="text-base leading-relaxed text-paper/70">
-            Deploy lifelike conversational agents on real telephone numbers in minutes. Seamlessly connect custom tools, knowledge bases, and escalation policies.
+            Deploy lifelike conversational agents on real telephone numbers in minutes. Seamlessly connect integrations, knowledge bases, and escalation policies.
           </p>
         </div>
 
