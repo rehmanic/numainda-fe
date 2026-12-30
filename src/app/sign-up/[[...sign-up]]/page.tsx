@@ -36,7 +36,7 @@ export default function SignUpPage() {
         <div className="relative z-10 border-t border-paper/10 pt-6">
           <blockquote className="space-y-2 border-l-2 border-coral pl-4">
             <p className="text-sm italic text-paper/85">
-              &ldquo;Setting up conversational workflows with integrated guardrails took under an hour. The customer satisfaction boost is unmatched.&rdquo;
+              &ldquo;Setting up conversational agents with a knowledge base took under an hour. The customer satisfaction boost is unmatched.&rdquo;
             </p>
             <footer className="text-xs font-semibold uppercase tracking-wider text-coral">
               Customer Experience Lead
